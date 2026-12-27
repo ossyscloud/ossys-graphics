@@ -1,0 +1,11 @@
+# gdk-pixbuf's loaders for GIMP on OSSys (components/ossys-graphics/ports/gimp): the one that is not built
+# into gdk-pixbuf, librsvg's for SVG, which is compiled into the program (svgloader.c). GDK_PIXBUF_MODULE_FILE names
+# this file.
+
+"/apps/Graphics/!GIMP/lib/gdk-pixbuf/libpixbufloader-svg.so"
+"svg" 6 "gdk-pixbuf" "Scalable Vector Graphics" "LGPL"
+"image/svg+xml" "image/svg" "image/svg-xml" "image/vnd.adobe.svg+xml" "text/xml-svg" "image/svg+xml-compressed" ""
+"svg" "svgz" "svg.gz" ""
+" <svg" "*    " 100
+" <!DOCTYPE svg" "*             " 100
+

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# GIMP's C and C++ compilers for OSSys (`gimp-cc`, and `gimp-c++`, a link to this; OSSys's own, GPL-3.0-or-later as
+# this component), which GEGL's recipe uses too: ossys-cc and ossys-c++ with threads and C++ exceptions
+# (WebAssembly's own), and setjmp and longjmp as WebAssembly exceptions too (-ossys-sjlj), so the programs have no
+# Asyncify, as every GTK program here is linked (components/ossys-lgpl/ports/gtk3/link.sh). Every C file is
+# compiled with -ossys-sjlj; a C++ file only when it names setjmp. Flags that mean nothing for a static
+# WebAssembly program are dropped.
+#
+# A link is made with Binaryen's --fpcast-emu, as every GTK program's is (GLib and GTK call functions through
+# pointers of other types), with GIMP_FUNC_PARAMS parameters for its one type of function; with the flavours of the
+# GTK stack's libraries that call setjmp built for programs without Asyncify first (cairo, gdk-pixbuf, libpng,
+# FreeType, libtiff) in place of the ordinary ones; and with whatever GIMP_LINK_FIRST names (the recipe's objects: a fork that fails, the log redirection,
+# the dlopen that finds what is compiled in), before everything else.
+set -euo pipefail
+root="${OSSYS_ROOT:?the base checkout}"
+ports="$root/.cache/ports"
+cxx=""
+case "$(basename "$0")" in *++*) cxx=1 ;; esac
+export OSSYS_CC_THREADS=1
+args=() link=1 sources=()
+for a in "$@"; do
+  case "$a" in -c|-E|-S|-M|-MM|--version|-v|-dumpmachine|-print-*|-fsyntax-only) link=0 ;; esac
+  case "$a" in
+    -fPIC|-fpic|-fPIE|-fpie|-pie|-rdynamic|-shared|-fstack-protector*|-D_FORTIFY_SOURCE=*|-U_FORTIFY_SOURCE) ;;
+    -Wl,--export-dynamic|-Wl,-rpath,*|-Wl,--as-needed|-Wl,--no-as-needed|-Wl,--start-group|-Wl,--end-group|-Wl,-z,*|-Wl,-Bsymbolic*) ;;
+    *.c|*.cpp|*.cc|*.cxx) sources+=("$a"); args+=("$a") ;;
+    *) args+=("$a") ;;
+  esac
+done
+sjlj=1
+if [ -n "$cxx" ] && [ "$link" = 0 ]; then
+  sjlj=0
+  for s in ${sources[@]+"${sources[@]}"}; do
+    case "$s" in *.c) sjlj=1 ;; *) [ -f "$s" ] && grep -q 'setjmp' "$s" && sjlj=1 ;; esac
+  done
+fi
+export OSSYS_CC_SJLJ=$sjlj
+if [ "$link" = 1 ]; then
+  export OSSYS_CC_FPCAST="${GIMP_FUNC_PARAMS:-17}"
+  # (meson names a library by its whole path: one that has a flavour is taken from the flavour's directory.)
+  for i in "${!args[@]}"; do
+    case "${args[$i]}" in "$ports/dev-threads/lib/"lib*.a)
+      for d in cairo-sjlj gdk-pixbuf-sjlj dev-threads-sjlj; do
+        [ -f "$ports/$d/lib/$(basename "${args[$i]}")" ] && { args[$i]="$ports/$d/lib/$(basename "${args[$i]}")"; break; }
+      done ;;
+    esac
+  done
+  # shellcheck disable=SC2206
+  first=(${GIMP_LINK_FIRST:-})
+  args=(${first[@]+"${first[@]}"} -L"$ports/cairo-sjlj/lib" -L"$ports/gdk-pixbuf-sjlj/lib" -L"$ports/dev-threads-sjlj/lib" ${args[@]+"${args[@]}"})
+fi
+if [ -n "$cxx" ]; then
+  export OSSYS_CXX_EXCEPTIONS=1
+  exec "$root/toolchains/musl/ossys-c++" -pthread ${args[@]+"${args[@]}"}
+fi
+exec "$root/toolchains/musl/ossys-cc" -pthread ${args[@]+"${args[@]}"}

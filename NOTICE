@@ -35,14 +35,23 @@ Files under a program's licence, by recipe
 
 ports/inkscape/ossys.patch
     Changes to Inkscape's sources: GPL-2.0-or-later, as the files it changes
-    (Inkscape as a whole is distributed under GPL-3.0-or-later); and the edit
-    build.sh makes in place to librsvg's rsvg-css.c, LGPL-2.0-or-later, as
-    librsvg.
+    (Inkscape as a whole is distributed under GPL-3.0-or-later).
+
+ports/gimp/edit.py
+    The changes it makes to GIMP's build files and sources: GPL-3.0-or-later,
+    as GIMP (the script itself is OSSys's own).
+
+ports/gegl/build.sh, ports/gegl/ossys-modules.py
+    The changes they make to GEGL's build files and to its module loader
+    (geglmodule.c, geglmoduledb.c): LGPL-3.0-or-later, as GEGL.
 
 Everything else here is OSSys's own, under GPL-3.0-or-later: Inkscape's ink-cc,
 gfirst.c, loaders.c, loaders.cache and the inkscape command, the stand-in for
-the Boehm collector (ports/nogc: gc.c, gc.h), the application's !Run, !Boot
-and !Info, and the tests with their fixture. !Inkscape's icon is OSSys's own
+the Boehm collector (ports/nogc: gc.c, gc.h); GIMP's gimp-cc, meson.sh,
+stage.py, apart.py, plugins.py, pluginrc.ts, svg2png.ts, svgloader.c,
+loaders.cache, gimprc and the stand-in for AppStream (ports/gimp/appstream),
+and GEGL's gegl-blur.c; the applications' !Run, !Boot and !Info, and the tests
+with their fixtures. !Inkscape's icon is OSSys's own
 drawing, kept with the base's icon sets, not Inkscape's logo: Inkscape's own
 artwork is only inside its share/ directory, as its release has it, under its
 licence.
@@ -55,6 +64,10 @@ another's). The base's licences recipe reads this list into
 /usr/share/doc/SOURCES.json and the Source code page; a recipe missing from
 it stops that recipe.
 
+    exiv2             GPL-2.0-or-later
+    gegl              LGPL-3.0-or-later (modified); its operations of common-gpl3+ GPL-3.0-or-later; libnsgif MIT; poly2tri-c BSD-3-Clause
+    gexiv2            GPL-2.0-or-later
+    gimp              GPL-3.0-or-later (modified; libgimp and its other libraries LGPL-3.0-or-later; its data as gimp-data's LICENSE has it); GEGL, babl LGPL-3.0-or-later; Exiv2, gexiv2 GPL-2.0-or-later; librsvg LGPL-2.0-or-later; libcroco LGPL-2.1-only; GTK, GLib, Pango, ATK, JSON-GLib LGPL; lcms2, json-c, Expat, libxml2 MIT; libmypaint ISC; mypaint-brushes CC0-1.0; LibTIFF libtiff; libjpeg IJG; libarchive BSD-2-Clause; XZ Utils' liblzma 0BSD; cairo LGPL-2.1 or MPL-1.1
     gsl               GPL-3.0-or-later
     inkscape          GPL-3.0-or-later (modified; its parts GPL-2.0-or-later, LGPL-2.1-or-later, MPL-1.1 and others, as its LICENSES/ has them); librsvg LGPL-2.0-or-later (modified); GSL GPL-3.0-or-later; potrace GPL-2.0-or-later; gtkmm, glibmm, pangomm, atkmm, cairomm, libsigc++, GTK, GLib, Pango, ATK, gspell, GtkSourceView, Enchant LGPL; Boost BSL-1.0; lcms2, libxml2, libxslt MIT; double-conversion BSD-3-Clause; cairo LGPL-2.1 or MPL-1.1
     nogc              GPL-3.0-or-later (OSSys's own)

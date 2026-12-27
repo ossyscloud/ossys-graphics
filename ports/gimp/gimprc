@@ -1,0 +1,19 @@
+
+# ---- OSSys's settings (components/ossys-graphics/ports/gimp/gimprc, added to GIMP's own file above by the recipe).
+# A user's own gimprc, in ~/.config/GIMP/3.2, is read after this one.
+
+# A program on OSSys has 4 GiB of memory at most: GEGL keeps up to 1 GiB of tiles, and what is more goes to its
+# swap file, which is in /tmp (the system's memory, outside the program's own), never in the user's home, which
+# may be kept on a network.
+(tile-cache-size 1g)
+(swap-path "/tmp")
+(temp-path "/tmp")
+# No help browser, and no web pages opened for help: there is no manual installed.
+(help-browser web-browser)
+(user-manual-online no)
+# The Welcome window is shown at the first start and after a new version, as everywhere; not at every start, where it
+# is a second window to close before anything can be done (Help has it, and its own switch for this).
+(show-welcome-dialog no)
+# GIMP and GEGL would start a thread for every processor the computer has (24 on a large one), each of them here a
+# worker of the browser with the whole program in it: four are as many as a picture's work gains from.
+(num-processors 4)

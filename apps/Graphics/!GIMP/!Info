@@ -1,0 +1,6 @@
+name = "GIMP"
+version = "3.2.8"
+description = "Picture editor: layers, painting, selections and filters, in a window of its own; without its scripts"
+author = "The GIMP team"
+licence = "GPL-3.0-or-later"
+homepage = "https://www.gimp.org"

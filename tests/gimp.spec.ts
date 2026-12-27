@@ -1,0 +1,90 @@
+// GIMP on the desktop (components/ossys-graphics): the Filer's "Open with GIMP" on a picture (tests/fixtures/
+// picture.png: a blue field with a red square) opens it in GIMP's window, an X window under Xossys, through GIMP's
+// PNG plug-in, a second program; the picture is seen; a stroke of the paintbrush, drawn with the pointer, is seen in
+// black on it; Export (Shift+Ctrl+E), a name and two Returns write a PNG through the plug-in again, and the file
+// read back (fixtures/pngread.py) is a PNG of the picture's size with the stroke, the field and the square.
+// Skipped when GIMP is not built (OSSYS_GIMP=1 pnpm ports gimp).
+import { readFileSync } from "node:fs";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { boot, item, openTerminal, sh, viewer } from "@ossys/test-kit/e2e";
+
+const PICTURE = readFileSync(new URL("fixtures/picture.png", import.meta.url)).toString("base64");
+const READER = readFileSync(new URL("fixtures/pngread.py", import.meta.url)).toString("base64");
+const PROGRAM = "/apps/Graphics/!GIMP/bin/gimp-3.2";
+const RED: [number, number, number] = [220, 30, 30], BLACK: [number, number, number] = [0, 0, 0];
+
+/** How many of a canvas's pixels are close to a colour, and where their middle is. */
+const coloured = (canvas: Locator, rgb: [number, number, number]) =>
+  canvas.evaluate((c, want) => {
+    const el = c as HTMLCanvasElement, d = el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data;
+    let n = 0, sx = 0, sy = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i]! - want[0]!) > 12 || Math.abs(d[i + 1]! - want[1]!) > 12 || Math.abs(d[i + 2]! - want[2]!) > 12) continue;
+      n++; sx += (i / 4) % el.width; sy += Math.floor(i / 4 / el.width);
+    }
+    return { n, x: n ? sx / n : 0, y: n ? sy / n : 0 };
+  }, rgb);
+
+const titled = (page: Page, title: RegExp): Locator =>
+  page.locator('.window[data-kind="canvas"]').filter({ has: page.locator(".titlebar .title", { hasText: title }) });
+
+test("a picture opened from the Filer in GIMP, painted on, and exported as a PNG", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await boot(page);
+  let term = await openTerminal(page);
+  // (In single quotes: the path has a "!", which bash would take for its history.)
+  test.skip(!(await sh(page, term, `test -x '${PROGRAM}' && echo yes || echo no`)).includes("yes"), "no GIMP in the image");
+  await sh(page, term, `echo ${PICTURE} | base64 -d > /home/picture.png; echo ${READER} | base64 -d > /home/pngread.py`);
+  await term.locator(".close").click();
+  await page.locator('#iconbar .icon[data-icon-name="Files"]').click();
+  // File 'picture.png' ▸ Open with GIMP (!GIMP's !Boot: a double-click is still Images's).
+  await item(viewer(page, "/home"), "picture.png").click({ button: "right" });
+  await page.locator(`.menu > .entry[data-text="File 'picture.png'"]`).hover();
+  await page.locator('.menu .entry[data-text="Open with GIMP"]').click();
+  // (Its title gains a star while the picture has changes not saved.)
+  const win = titled(page, /^\*?\[picture\] \(imported\).* GIMP$/);
+  await expect(win).toBeVisible({ timeout: 300_000 });
+  const canvas = win.locator("canvas");
+  // The picture is on the canvas: the square's red.
+  await expect.poll(async () => (await coloured(canvas, RED)).n, { timeout: 120_000 }).toBeGreaterThan(5000);
+  // A first start shows GIMP's Welcome window over it, which takes the pointer until it is closed.
+  const welcome = titled(page, /^Welcome to GIMP/);
+  await expect(welcome).toBeVisible({ timeout: 60_000 });
+  await welcome.locator(".close").click();
+  await expect(welcome).toBeHidden();
+  await page.waitForTimeout(1000);
+  // A stroke of the paintbrush (the tool GIMP starts with, in black), from the right of the square across the field.
+  const red = await coloured(canvas, RED), before = (await coloured(canvas, BLACK)).n;
+  const box = (await canvas.boundingBox())!;
+  const x = box.x + red.x + 100, y = box.y + red.y;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 30; i++) await page.mouse.move(x + i * 8, y + i * 3);
+  await page.mouse.up();
+  await expect.poll(async () => (await coloured(canvas, BLACK)).n - before, { timeout: 60_000 }).toBeGreaterThan(2000);
+  await expect(titled(page, /^\*\[picture\] \(imported\)/)).toBeVisible({ timeout: 20_000 });
+  // Export: the file dialog (the name's stem is selected: "out" replaces it), then the PNG plug-in's own dialog.
+  await page.keyboard.press("Control+Shift+e");
+  const chooser = titled(page, /^Export Image$/);
+  await expect(chooser).toBeVisible({ timeout: 60_000 });
+  // (A window that has just opened takes the keyboard a moment later: a click on its title bar makes sure of it.)
+  await page.waitForTimeout(2000);
+  await chooser.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true });
+  await page.keyboard.type("out");
+  await page.keyboard.press("Enter");
+  const options = titled(page, /^Export Image as PNG$/);
+  await expect(options).toBeVisible({ timeout: 120_000 });
+  await page.waitForTimeout(2000);
+  await options.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true });
+  await page.keyboard.press("Enter");
+  await expect(titled(page, /^\*?\[out\] \(exported\).* GIMP$/)).toBeVisible({ timeout: 120_000 });
+  // What was written: a PNG of the picture's size, with the stroke, most of the field and all of the square.
+  term = await openTerminal(page);
+  const said = await sh(page, term, "python /home/pngread.py /home/out.png", 120_000);
+  const [, w, h, black, blue, redCount] = /png (\d+) (\d+) black (\d+) blue (\d+) red (\d+)/.exec(said)!.map(Number);
+  expect([w, h]).toEqual([640, 400]);
+  expect(black).toBeGreaterThan(2000);
+  expect(blue).toBeGreaterThan(200_000);
+  expect(redCount).toBe(14_400);
+});

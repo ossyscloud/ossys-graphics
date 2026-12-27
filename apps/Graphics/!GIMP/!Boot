@@ -1,0 +1,15 @@
+#!/bin/sh
+# !Boot for GIMP: `filer` commands the Filer acts on before it first shows this application.
+# $APP stands for the application's directory.
+# GIMP's own pictures (.xcf) are GIMP's on a double-click. The other pictures stay Images's; their menus gain
+# Open with GIMP.
+filer type xcf "$APP/!Run"
+filer openwith png "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"
+filer openwith jpg "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"
+filer openwith jpeg "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"
+filer openwith gif "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"
+filer openwith bmp "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"
+filer openwith tif "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"
+filer openwith tiff "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"
+filer openwith webp "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"
+filer openwith psd "Open with GIMP" --if "$APP/bin/gimp-3.2" "$APP/!Run"

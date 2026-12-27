@@ -54,7 +54,7 @@ fi
 # programs without Asyncify.
 for r in gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj libxslt boost double-conversion lcms2 gsl potrace nogc; do "$(port "$r")/build.sh"; done
 nogc="$ports/nogc"
-m_up_to_date inkscape gtk3 glib gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj sjlj-libs libxslt boost double-conversion lcms2 gsl potrace nogc \
+m_up_to_date inkscape gtk3 glib librsvg gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj sjlj-libs libxslt boost double-conversion lcms2 gsl potrace nogc \
   "${inputs[@]}" "$gtk3/link.sh" && [ -x "$stage/bin/inkscape" ] && [ -x "$out/usr/bin/inkscape" ] && exit 0
 command -v cmake >/dev/null && command -v ninja >/dev/null || { echo "port: inkscape: needs cmake and ninja (scripts/setup-dev.sh installs them)" >&2; exit 1; }
 
@@ -127,30 +127,14 @@ if ! cmp -s "$work/options.now" "$work/options.configured" || [ ! -f "$build/bui
   mv "$work/options.now" "$work/options.configured"
 fi
 
-# librsvg 2.40.21 (the last written in C; LGPL-2.0-or-later) and its gdk-pixbuf loader, for Inkscape's icons, which
-# are SVG files (loaders.c says how the loader is found). It is compiled here, not by a recipe of its own, because
-# its CSS parser is libcroco, and the one in this program is Inkscape's fork, whose structures differ from the last
-# GNOME release's: librsvg is compiled against that fork's headers, and linked with the copy Inkscape builds. Its
-# sources (Makefile.am's list) are compiled directly, with a config.h of four lines; one change, for libxml2 2.15
-# (the type of a structured error handler's argument).
-rsvg_version=2.40.21
-rsvg="$(fetch "https://download.gnome.org/sources/librsvg/2.40/librsvg-$rsvg_version.tar.xz" f7628905f1cada84e87e2b14883ed57d8094dca3281d5bcb24ece4279e9a92ba)"
+# librsvg and its gdk-pixbuf loader, for Inkscape's icons, which are SVG files (loaders.c says how the loader is
+# found): components/ossys-lgpl's library, which GIMP has too. Its CSS parser is libcroco, as GNOME last released
+# it, inside the library under names of its own, so that it does not meet the fork of libcroco Inkscape carries,
+# whose structures differ.
+"$(port librsvg)/build.sh"
 rb="$work/rsvg"
-rm -rf "$rb" && mkdir -p "$rb/include" "$rb/obj"
-ln -s "$src/src/3rdparty/libcroco/src" "$rb/include/libcroco"
-printf '#define VERSION "%s"\n#define HAVE_PANGOFT2 1\n#define HAVE_STRTOK_R 1\n#define HAVE_LC_MESSAGES 1\n' "$rsvg_version" > "$rb/config.h"
-sed -i 's/^rsvg_xml_noerror (void \*data, xmlErrorPtr error)/rsvg_xml_noerror (void *data, const xmlError *error)/' "$rsvg/rsvg-css.c"
-grep -q '^rsvg_xml_noerror (void \*data, const xmlError \*error)' "$rsvg/rsvg-css.c" || { echo "port: inkscape: librsvg's rsvg-css.c is not as expected" >&2; exit 1; }
-rsvg_cflags="$("$pkgconfig" --cflags gdk-pixbuf-2.0 pangocairo pangoft2 libxml-2.0 gio-2.0)"
-for f in librsvg-features rsvg-css rsvg-defs rsvg-image rsvg-io rsvg-paint-server rsvg-path rsvg-base-file-util rsvg-filter rsvg-marker \
-  rsvg-mask rsvg-shapes rsvg-structure rsvg-styles rsvg-text rsvg-cond rsvg-base librsvg-enum-types rsvg-cairo-draw rsvg-cairo-render \
-  rsvg-cairo-clip rsvg rsvg-gobject rsvg-file-util rsvg-size-callback rsvg-xml gdk-pixbuf-loader/io-svg; do
-  # shellcheck disable=SC2086
-  (cd "$rsvg" && "$here/ink-cc" -O2 -w -DHAVE_CONFIG_H -DRSVG_COMPILATION '-DG_LOG_DOMAIN="librsvg"' -DGDK_PIXBUF_ENABLE_BACKEND '-DSRCDIR=""' \
-    -include libxml/parser.h -include libxml/parserInternals.h -include libxml/xmlIO.h \
-    -I"$build/src/3rdparty/libcroco/src" -I"$rb" -I"$rb/include" -I. $rsvg_cflags -c "$f.c" -o "$rb/obj/$(basename "$f").o")
-done
-"$AR" rcs "$rb/librsvg.a" "$rb"/obj/*.o
+rm -rf "$rb" && mkdir -p "$rb"
+cp "$dev/lib/librsvg-2.a" "$rb/librsvg.a"
 "$CC" -pthread -O2 -Wall -Werror -c "$here/loaders.c" -o "$rb/loaders.o"
 "$CC" -pthread -O2 -Wall -Werror -c "$(port geany)/staticdl.c" -o "$rb/staticdl.o"
 
@@ -198,6 +182,7 @@ lib potrace-1.16 "GNU GPL 2 or later" COPYING
 lib lcms2-2.20 "MIT" LICENSE
 lib double-conversion-3.4.0 "BSD-3-Clause" LICENSE
 lib librsvg-2.40.21 "GNU LGPL 2 or later" COPYING.LIB
+lib libcroco-0.6.13 "GNU LGPL 2.1" COPYING.LIB
 lib gspell-1.14.0 "GNU LGPL 2.1 or later" LICENSES/LGPL-2.1-or-later.txt
 lib enchant-2.8.2 "GNU LGPL 2.1 or later" COPYING.LIB
 lib hunspell-1.7.2 "MPL 1.1 OR GNU GPL 2 or later OR GNU LGPL 2.1 or later" COPYING COPYING.LESSER COPYING.MPL
@@ -229,6 +214,7 @@ tar -xzOf "$repo/.cache/toolchains/musl-$musl.tar.gz" "musl-$musl/COPYRIGHT" > "
 # This recipe and its files, and the recipes of the libraries OSSys wrote or changed something for.
 install -m 644 -t "$stage/doc/ossys" "$here/build.sh" "$here/ossys.patch" "$here/ink-cc" "$here/gfirst.c" "$here/loaders.c" \
   "$here/loaders.cache" "$here/inkscape" "$(port gnuplot)/nofork.c" "$(port common)/logto.c" "$(port geany)/staticdl.c"
+install -m 644 "$(port librsvg)/build.sh" "$stage/doc/ossys/librsvg.build.sh"
 mkdir -p "$stage/doc/ossys/nogc" "$stage/doc/ossys/gtkmm"
 install -m 644 -t "$stage/doc/ossys/nogc" "$(port nogc)"/{build.sh,gc.c,gc.h}
 install -m 644 -t "$stage/doc/ossys/gtkmm" "$(port gtkmm)"/{build.sh,no-defs-tool.py}
@@ -258,10 +244,9 @@ Inkscape's own licence. You may have its complete source:
                     fork that fails), ossys/logto.c (BSD-3-Clause: the log redirection), and ossys/nogc
                     (BSD-3-Clause: gc.c and gc.h, a stand-in for the Boehm collector, which has no port to
                     OSSys: it allocates and never collects).
-  librsvg $rsvg_version:  https://download.gnome.org/sources/librsvg/2.40/librsvg-$rsvg_version.tar.xz
-                    SHA-256 f7628905f1cada84e87e2b14883ed57d8094dca3281d5bcb24ece4279e9a92ba
-                    with one line changed by ossys/build.sh (rsvg-css.c: the type libxml2 2.15 gives a structured
-                    error handler's argument), compiled against Inkscape's own libcroco.
+  librsvg 2.40.21 with libcroco 0.6.13: as OSSys's recipe builds them for every program that draws SVG pictures
+                    (ossys/librsvg.build.sh, which names the releases and their SHA-256 and says what is changed:
+                    one line of librsvg for libxml2 2.15, and libcroco's global names).
 
 Compiled for WebAssembly by OSSys's ossys-cc and ossys-c++ (clang and wasm-ld of wasi-sdk, with threads and
 WebAssembly's exceptions, through ossys/ink-cc), then Binaryen passes over the linked program: adapters for calls

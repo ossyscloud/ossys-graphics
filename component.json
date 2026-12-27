@@ -8,18 +8,34 @@
     "ossys-gtk-apps"
   ],
   "ports": [
-    "inkscape"
+    "inkscape",
+    "gimp"
   ],
   "apps": [
-    "Graphics/!Inkscape"
+    "Graphics/!Inkscape",
+    "Graphics/!GIMP"
   ],
   "apps-need": {
-    "Graphics/!Inkscape": "apps/Graphics/!Inkscape/bin/inkscape"
+    "Graphics/!Inkscape": "apps/Graphics/!Inkscape/bin/inkscape",
+    "Graphics/!GIMP": "apps/Graphics/!GIMP/bin/gimp-3.2"
   },
-  "bundles": [],
+  "bundles": [
+    "apps/Graphics/!GIMP/share/gimp/3.0/brushes",
+    "apps/Graphics/!GIMP/share/gimp/3.0/dynamics",
+    "apps/Graphics/!GIMP/share/gimp/3.0/gradients",
+    "apps/Graphics/!GIMP/share/gimp/3.0/icons/Default",
+    "apps/Graphics/!GIMP/share/gimp/3.0/menus",
+    "apps/Graphics/!GIMP/share/gimp/3.0/palettes",
+    "apps/Graphics/!GIMP/share/gimp/3.0/patterns",
+    "apps/Graphics/!GIMP/share/gimp/3.0/themes",
+    "apps/Graphics/!GIMP/share/gimp/3.0/tool-presets",
+    "apps/Graphics/!GIMP/share/mypaint-data/2.0/brushes"
+  ],
   "iconsets": [],
   "tests": [
     "tests/export.test.ts",
+    "tests/gimp.spec.ts",
+    "tests/gimp.test.ts",
     "tests/inkscape.spec.ts"
   ]
 }
