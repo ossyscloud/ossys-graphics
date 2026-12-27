@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Inkscape's C and C++ compilers for OSSys (`ink-cc`, and `ink-c++`, a link to this; OSSys's own, GPL-3.0-or-later as
+# this component): ossys-cc and ossys-c++ with threads and C++ exceptions (WebAssembly's own), and setjmp and longjmp
+# as WebAssembly exceptions too (-ossys-sjlj), so the program has no Asyncify, as every GTK program here is linked
+# (components/ossys-lgpl/ports/gtk3/link.sh). Every C file is compiled with -ossys-sjlj; a C++ file only when it
+# names setjmp (libpng's error handling: compiling C++ so costs a pass over the object, which the other thousand
+# files do not need). Flags that mean nothing for a static WebAssembly program are dropped.
+#
+# A link is made with Binaryen's --fpcast-emu, as every GTK program's is (GLib and GTK call functions through
+# pointers of other types), with INK_FUNC_PARAMS parameters for its one type of function (the recipe says how many);
+# with the flavours of the GTK stack's libraries that call setjmp built for programs without Asyncify first (cairo,
+# gdk-pixbuf, libpng, FreeType); with a fork that fails (nofork.o, the recipe's: GLib names fork, and a program
+# without Asyncify cannot have the C library's), logto.o (OSSYS_LOG_TO), and librsvg with its gdk-pixbuf loader and
+# the dlopen that finds it (loaders.c); and with gfirst.o, then libgobject and libglib, before everything
+# else, so that GObject's constructor runs before any of Inkscape's (gfirst.c says why).
+set -euo pipefail
+root="${OSSYS_ROOT:?the base checkout}"
+ports="$root/.cache/ports"
+cxx=""
+case "$(basename "$0")" in *++*) cxx=1 ;; esac
+export OSSYS_CC_THREADS=1
+args=() link=1 sources=()
+for a in "$@"; do
+  case "$a" in -c|-E|-S|-M|-MM|--version|-v|-dumpmachine|-print-*|-fsyntax-only) link=0 ;; esac
+  case "$a" in
+    -fPIC|-fpic|-fPIE|-fpie|-pie|-rdynamic|-shared|-fstack-protector*|-D_FORTIFY_SOURCE=*|-U_FORTIFY_SOURCE) ;;
+    -Wl,--export-dynamic|-Wl,-rpath,*|-Wl,--as-needed|-Wl,--no-as-needed|-Wl,--start-group|-Wl,--end-group) ;;
+    *.c|*.cpp|*.cc|*.cxx) sources+=("$a"); args+=("$a") ;;
+    *) args+=("$a") ;;
+  esac
+done
+sjlj=1
+if [ -n "$cxx" ] && [ "$link" = 0 ]; then
+  sjlj=0
+  for s in ${sources[@]+"${sources[@]}"}; do
+    case "$s" in *.c) sjlj=1 ;; *) [ -f "$s" ] && grep -q 'setjmp' "$s" && sjlj=1 ;; esac
+  done
+fi
+export OSSYS_CC_SJLJ=$sjlj
+if [ "$link" = 1 ]; then
+  export OSSYS_CC_FPCAST="${INK_FUNC_PARAMS:-17}"
+  dev="$ports/dev-threads"
+  args=("$ports/inkscape-build/gfirst.o" "$dev/lib/libgobject-2.0.a" "$dev/lib/libglib-2.0.a" "$ports/inkscape-build/nofork.o" "$ports/inkscape-build/logto.o" \
+    "$ports/inkscape-build/rsvg/loaders.o" "$ports/inkscape-build/rsvg/staticdl.o" "$ports/inkscape-build/rsvg/librsvg.a" -L"$ports/cairo-sjlj/lib" -L"$ports/gdk-pixbuf-sjlj/lib" -L"$ports/dev-threads-sjlj/lib" ${args[@]+"${args[@]}"})
+fi
+if [ -n "$cxx" ]; then
+  export OSSYS_CXX_EXCEPTIONS=1
+  exec "$root/toolchains/musl/ossys-c++" -pthread ${args[@]+"${args[@]}"}
+fi
+exec "$root/toolchains/musl/ossys-cc" -pthread ${args[@]+"${args[@]}"}

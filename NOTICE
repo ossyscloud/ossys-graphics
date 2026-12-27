@@ -1,0 +1,61 @@
+ossys-graphics: which files are under which licence
+
+Everything here that is OSSys's own work is under the GNU General Public License, version 3 or (at your option) any later version
+(GPL-3.0-or-later), whose full text is LICENSE: the recipes (each
+ports/<name>/build.sh and the scripts beside it), the files of OSSys's own
+written to be compiled with a program, the applications' files under apps/,
+the tests, component.json, this NOTICE and README.md.
+
+    Copyright (c) 2026, Nick Brown
+
+    This is free software: you can redistribute it and/or modify it under
+    the terms of the GNU General Public License, version 3 or (at your option) any later version,
+    as published by the Free Software Foundation. It is distributed in the
+    hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+    See the GNU General Public License for more details.
+
+The files listed below are not under that licence but under the licence of
+the program they belong to: a patch, and a file derived from a program or
+written as part of it, as its header says. Where a recipe edits a program's
+source in place (sed or Python in build.sh), the edit, as a change to that
+program, is under the program's licence; the recipe's own text is under
+this component's.
+
+The programs' own sources are not kept here: each recipe fetches its release
+by URL and checks it by SHA-256. The image carries each program's licence and
+a SOURCE note in /usr/share/doc/<name> (or an application's doc/).
+Those releases, with this repository's files at the commit the base pins
+and the base's build scripts, are the corresponding source of the binaries
+built from them; README.md, "Corresponding source", says how it is to be
+offered with them.
+
+
+Files under a program's licence, by recipe
+
+ports/inkscape/ossys.patch
+    Changes to Inkscape's sources: GPL-2.0-or-later, as the files it changes
+    (Inkscape as a whole is distributed under GPL-3.0-or-later); and the edit
+    build.sh makes in place to librsvg's rsvg-css.c, LGPL-2.0-or-later, as
+    librsvg.
+
+Everything else here is OSSys's own, under GPL-3.0-or-later: Inkscape's ink-cc,
+gfirst.c, loaders.c, loaders.cache and the inkscape command, the stand-in for
+the Boehm collector (ports/nogc: gc.c, gc.h), the application's !Run, !Boot
+and !Info, and the tests with their fixture. !Inkscape's icon is OSSys's own
+drawing, kept with the base's icon sets, not Inkscape's logo: Inkscape's own
+artwork is only inside its share/ directory, as its release has it, under its
+licence.
+
+Programs' licences, by recipe
+
+The licence of what each recipe here builds, as the image carries it (the
+program's own; several where a recipe builds several, or links in
+another's). The base's licences recipe reads this list into
+/usr/share/doc/SOURCES.json and the Source code page; a recipe missing from
+it stops that recipe.
+
+    gsl               GPL-3.0-or-later
+    inkscape          GPL-3.0-or-later (modified; its parts GPL-2.0-or-later, LGPL-2.1-or-later, MPL-1.1 and others, as its LICENSES/ has them); librsvg LGPL-2.0-or-later (modified); GSL GPL-3.0-or-later; potrace GPL-2.0-or-later; gtkmm, glibmm, pangomm, atkmm, cairomm, libsigc++, GTK, GLib, Pango, ATK, gspell, GtkSourceView, Enchant LGPL; Boost BSL-1.0; lcms2, libxml2, libxslt MIT; double-conversion BSD-3-Clause; cairo LGPL-2.1 or MPL-1.1
+    nogc              GPL-3.0-or-later (OSSys's own)
+    potrace           GPL-2.0-or-later

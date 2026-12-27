@@ -1,0 +1,11 @@
+#!/bin/sh
+# Inkscape 1.4.4 (components/ossys-graphics/ports/inkscape; GPL-3.0-or-later as built here, its licence in doc/ beside
+# this file), the vector drawing program, on GTK 3 through gtkmm. An X program: on the desktop the X service starts
+# when it connects to display :0, and each of its windows is a desktop window of its own. Its own data (its
+# interface's files, icons, palettes, templates) is in share/ beside this file, which it finds from where its
+# program is; the GTK stack's (fonts, schemas, icons) is the system's (/usr/share, /etc/fonts). Its icons are SVG
+# files, drawn by librsvg's gdk-pixbuf loader, compiled into the program and named by lib/gdk-pixbuf/loaders.cache. There is no
+# collector under its XML tree (_INKSCAPE_GC=disable, its own mode: what a collector would free is kept until it
+# ends). Settings are kept in ~/.config/inkscape; what it says goes to the system log as Inkscape (OSSYS_LOG_TO).
+# Of the plain form, so it is started with no shell.
+GDK_GL=disable GDK_PIXBUF_MODULE_FILE="$APP/lib/gdk-pixbuf/loaders.cache" GSETTINGS_BACKEND=memory NO_AT_BRIDGE=1 _INKSCAPE_GC=disable OSSYS_LOG_TO=syslog:Inkscape exec "$APP/bin/inkscape" "$@"

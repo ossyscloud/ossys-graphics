@@ -1,0 +1,21 @@
+#!/bin/sh
+# /usr/bin/inkscape (OSSys's own; components/ossys-graphics/ports/inkscape): Inkscape for the command line, the
+# program of /apps/Graphics/!Inkscape.
+#
+# Asked only for work that needs no window (an export, a query, actions, a list, its version) it is run without a
+# display, so that the desktop's X server is not started for it: Inkscape looks for a display whatever it is asked,
+# and a display here is a service that starts when first connected to. --with-gui and --batch-process keep the
+# display. There is no collector (_INKSCAPE_GC=disable: components/ossys-graphics/ports/nogc).
+windowless=""
+for a in "$@"; do
+  case "$a" in
+    --with-gui|-g|--batch-process) windowless=""; break ;;
+    -[oCDadwhijlTtbyISXYWHV]|--export-*|--query-*|--actions|--actions=*|--actions-file|--actions-file=*) windowless=1 ;;
+    --action-list|--list-input-types|--vacuum-defs|--select=*|--shell) windowless=1 ;;
+    --version|--debug-info|--system-data-directory|--user-data-directory|--help|--help-*) windowless=1 ;;
+  esac
+done
+[ -z "$windowless" ] || unset DISPLAY
+_INKSCAPE_GC=disable GDK_PIXBUF_MODULE_FILE="/apps/Graphics/!Inkscape/lib/gdk-pixbuf/loaders.cache"
+export _INKSCAPE_GC GDK_PIXBUF_MODULE_FILE
+exec "/apps/Graphics/!Inkscape/bin/inkscape" "$@"

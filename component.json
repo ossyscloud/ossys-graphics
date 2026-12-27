@@ -1,0 +1,25 @@
+{
+  "name": "ossys-graphics",
+  "licence": "GPL-3.0-or-later",
+  "required": false,
+  "needs": [
+    "ossys",
+    "ossys-lgpl",
+    "ossys-gtk-apps"
+  ],
+  "ports": [
+    "inkscape"
+  ],
+  "apps": [
+    "Graphics/!Inkscape"
+  ],
+  "apps-need": {
+    "Graphics/!Inkscape": "apps/Graphics/!Inkscape/bin/inkscape"
+  },
+  "bundles": [],
+  "iconsets": [],
+  "tests": [
+    "tests/export.test.ts",
+    "tests/inkscape.spec.ts"
+  ]
+}

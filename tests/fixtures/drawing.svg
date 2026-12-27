@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff0000"/>
+      <stop offset="1" stop-color="#0000ff"/>
+    </linearGradient>
+  </defs>
+  <rect id="back" x="0" y="0" width="200" height="120" fill="#ffffff"/>
+  <rect id="band" x="10" y="10" width="180" height="30" fill="url(#fade)"/>
+  <path id="tri" d="M 20 110 L 60 50 L 100 110 Z" fill="#00a000"/>
+  <text id="word" x="110" y="100" font-family="DejaVu Sans" font-size="28" fill="#000000">Ink</text>
+</svg>

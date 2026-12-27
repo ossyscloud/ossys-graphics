@@ -1,0 +1,6 @@
+name = "Inkscape"
+version = "1.4.4"
+description = "Vector drawing program for SVG, in windows of its own; without its Python extensions"
+author = "The Inkscape developers"
+licence = "GPL-3.0-or-later"
+homepage = "https://inkscape.org"

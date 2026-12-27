@@ -1,0 +1,7 @@
+#!/bin/sh
+# !Boot for Inkscape: `filer` commands the Filer acts on before it first shows this application.
+# $APP stands for the application's directory.
+# An SVG stays Paint's on a double-click; its menu gains Open with Inkscape. A compressed SVG (.svgz), which nothing
+# else reads, is Inkscape's.
+filer type svgz "$APP/!Run"
+filer openwith svg "Open with Inkscape" --if "$APP/bin/inkscape" "$APP/!Run"
