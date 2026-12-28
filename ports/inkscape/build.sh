@@ -54,7 +54,9 @@ fi
 # programs without Asyncify.
 for r in gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj libxslt boost double-conversion lcms2 gsl potrace nogc; do "$(port "$r")/build.sh"; done
 nogc="$ports/nogc"
-m_up_to_date inkscape gtk3 glib librsvg gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj sjlj-libs libxslt boost double-conversion lcms2 gsl potrace nogc \
+# (pixman's threaded flavour among them, though cairo's recipe brought it in: Inkscape draws from a thread for each
+# processor, and is linked again when pixman's per-thread caches change, as on 28 Dec 2026.)
+m_up_to_date inkscape gtk3 glib librsvg gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj sjlj-libs libxslt boost double-conversion lcms2 gsl potrace nogc pixman-threads \
   "${inputs[@]}" "$gtk3/link.sh" && [ -x "$stage/bin/inkscape" ] && [ -x "$out/usr/bin/inkscape" ] && exit 0
 command -v cmake >/dev/null && command -v ninja >/dev/null || { echo "port: inkscape: needs cmake and ninja (scripts/setup-dev.sh installs them)" >&2; exit 1; }
 
