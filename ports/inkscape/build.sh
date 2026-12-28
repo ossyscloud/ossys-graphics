@@ -49,10 +49,11 @@ if [ "${OSSYS_INKSCAPE:-}" != 1 ] && [ ! -f "$ports/.inkscape.built" ]; then
   exit 0
 fi
 
-# What it is linked with, each by its own recipe: the C++ bindings of the GTK stack, the two libraries of the base's,
+# What it is linked with, each by its own recipe (all before m_up_to_date, which stops where one is not built):
+# librsvg, the C++ bindings of the GTK stack, the two libraries of the base's,
 # this component's, ossys-gtk-apps' libxslt and Boost headers, and the flavours of the libraries that call setjmp for
 # programs without Asyncify.
-for r in gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj libxslt boost double-conversion lcms2 gsl potrace nogc; do "$(port "$r")/build.sh"; done
+for r in librsvg gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj libxslt boost double-conversion lcms2 gsl potrace nogc; do "$(port "$r")/build.sh"; done
 nogc="$ports/nogc"
 # (pixman's threaded flavour among them, though cairo's recipe brought it in: Inkscape draws from a thread for each
 # processor, and is linked again when pixman's per-thread caches change, as on 28 Dec 2026.)
@@ -79,6 +80,15 @@ fi
 "$CC" -pthread -O2 -Wall -Werror -c "$(port gnuplot)/nofork.c" -o "$work/nofork.o"
 "$CC" -pthread -O2 -Wall -Werror -c "$(port common)/logto.c" -o "$work/logto.o"
 "$CC" -pthread -O2 -Wall -Werror $("$pkgconfig" --cflags gobject-2.0) -c "$here/gfirst.c" -o "$work/gfirst.o"
+# librsvg and its gdk-pixbuf loader, for Inkscape's icons, which are SVG files (loaders.c says how the loader is
+# found): components/ossys-lgpl's library, which GIMP has too. Its CSS parser is libcroco, as GNOME last released
+# it, inside the library under names of its own, so that it does not meet the fork of libcroco Inkscape carries,
+# whose structures differ. (Before configure, whose trial links go through ink-cc and take these too.)
+rb="$work/rsvg"
+rm -rf "$rb" && mkdir -p "$rb"
+cp "$dev/lib/librsvg-2.a" "$rb/librsvg.a"
+"$CC" -pthread -O2 -Wall -Werror -c "$here/loaders.c" -o "$rb/loaders.o"
+"$CC" -pthread -O2 -Wall -Werror -c "$(port geany)/staticdl.c" -o "$rb/staticdl.o"
 # pkg-config: the GTK stack's .pc files and the stand-in collector's (bdw-gc.pc), never the build machine's.
 cat > "$work/pkg-config" <<EOT
 #!/bin/sh
@@ -128,17 +138,6 @@ if ! cmp -s "$work/options.now" "$work/options.configured" || [ ! -f "$build/bui
   OSSYS_CC_NOPOLL=1 quietly "$work/configure.log" cmake -S "$src" -B "$build" -G Ninja "${options[@]}"
   mv "$work/options.now" "$work/options.configured"
 fi
-
-# librsvg and its gdk-pixbuf loader, for Inkscape's icons, which are SVG files (loaders.c says how the loader is
-# found): components/ossys-lgpl's library, which GIMP has too. Its CSS parser is libcroco, as GNOME last released
-# it, inside the library under names of its own, so that it does not meet the fork of libcroco Inkscape carries,
-# whose structures differ.
-"$(port librsvg)/build.sh"
-rb="$work/rsvg"
-rm -rf "$rb" && mkdir -p "$rb"
-cp "$dev/lib/librsvg-2.a" "$rb/librsvg.a"
-"$CC" -pthread -O2 -Wall -Werror -c "$here/loaders.c" -o "$rb/loaders.o"
-"$CC" -pthread -O2 -Wall -Werror -c "$(port geany)/staticdl.c" -o "$rb/staticdl.o"
 
 t0=$(date +%s)
 # (The program alone: not Inkview. It is always linked again: the objects ink-cc adds were made again above.)
