@@ -6,5 +6,8 @@
 # where its program is; the GTK stack's (fonts, schemas) is the system's (/usr/share, /etc/fonts). Its icons are SVG
 # files, drawn by librsvg's gdk-pixbuf loader, compiled into the program and named by lib/gdk-pixbuf/loaders.cache.
 # There is no splash picture (the build cannot make it). Settings are kept in ~/.config/GIMP/3.2; what it says goes
-# to the system log as GIMP (OSSYS_LOG_TO). Of the plain form, so it is started with no shell.
-GDK_GL=disable GDK_PIXBUF_MODULE_FILE="$APP/lib/gdk-pixbuf/loaders.cache" GSETTINGS_BACKEND=memory NO_AT_BRIDGE=1 OSSYS_LOG_TO=syslog:GIMP exec "$APP/bin/gimp-3.2" --no-splash "$@"
+# to the system log as GIMP (OSSYS_LOG_TO). BABL_LUT=0: babl makes no table for a conversion from 8-bit pixels. Each
+# is 64 MiB or more (320 MiB at the most), every thread that finds none makes one at once, and babl does not look at
+# what malloc answers: with a thread for each of 24 processors they asked for more than the 4 GiB a program here
+# has, and babl wrote its table from address 0, over the program. Of the plain form, so it is started with no shell.
+BABL_LUT=0 GDK_GL=disable GDK_PIXBUF_MODULE_FILE="$APP/lib/gdk-pixbuf/loaders.cache" GSETTINGS_BACKEND=memory NO_AT_BRIDGE=1 OSSYS_LOG_TO=syslog:GIMP exec "$APP/bin/gimp-3.2" --no-splash "$@"

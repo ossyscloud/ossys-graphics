@@ -96,6 +96,55 @@ async function read(path: string): Promise<Uint8Array> {
   return Buffer.concat(parts);
 }
 
+/** A picture of 16 by 16, its left half one grey and its right half another, in five formats, written by this file alone. */
+function pictures(): Record<string, Uint8Array> {
+  const W = 16, H = 16, grey = (x: number) => (x < 8 ? 60 : 200);
+  const le = (n: number, bytes: number) => Array.from({ length: bytes }, (_, i) => (n >>> (8 * i)) & 255);
+  const be = (n: number, bytes: number) => le(n, bytes).reverse();
+  const rgb = Array.from({ length: W * H * 3 }, (_, i) => grey(Math.floor(i / 3) % W));
+  const bmp = [0x42, 0x4d, ...le(54 + rgb.length, 4), ...le(0, 4), ...le(54, 4), ...le(40, 4), ...le(W, 4), ...le(H, 4), ...le(1, 2), ...le(24, 2), ...le(0, 4), ...le(rgb.length, 4), ...le(2835, 4), ...le(2835, 4), ...le(0, 8), ...rgb];
+  // TIFF: one strip, not compressed; the directory after the pixels.
+  const entry = (tag: number, type: number, count: number, value: number) => [...le(tag, 2), ...le(type, 2), ...le(count, 4), ...le(value, 4)];
+  const dir = 8 + rgb.length, bits = dir + 2 + 9 * 12 + 4;
+  const tiff = [0x49, 0x49, 42, 0, ...le(dir, 4), ...rgb, ...le(9, 2), entry(256, 3, 1, W), entry(257, 3, 1, H), entry(258, 3, 3, bits), entry(259, 3, 1, 1), entry(262, 3, 1, 2),
+    entry(273, 4, 1, 8), entry(277, 3, 1, 3), entry(278, 3, 1, H), entry(279, 4, 1, rgb.length), ...le(0, 4), ...le(8, 2), ...le(8, 2), ...le(8, 2)].flat();
+  // PSD: no layers, three planes, not compressed.
+  const plane = Array.from({ length: W * H }, (_, i) => grey(i % W));
+  const psd = [...Buffer.from("8BPS"), ...be(1, 2), ...be(0, 6), ...be(3, 2), ...be(H, 4), ...be(W, 4), ...be(8, 2), ...be(3, 2), ...be(0, 12), ...be(0, 2), ...plane, ...plane, ...plane];
+  /** Codes of given widths packed from the low bit (GIF) or the high bit (JPEG). */
+  const pack = (codes: [number, number][], low: boolean): number[] => {
+    const out: number[] = [];
+    let acc = 0, n = 0;
+    for (const [code, width] of codes) for (let i = 0; i < width; i++) {
+      const bit = (code >> (low ? i : width - 1 - i)) & 1;
+      acc |= bit << (low ? n : 7 - n);
+      if (++n === 8) { out.push(acc); acc = 0; n = 0; }
+    }
+    if (n) out.push(low ? acc : acc | (0xff >> n));
+    return out;
+  };
+  // GIF: two colours, codes of three bits, the table cleared every two pixels so that it never grows past them.
+  const codes: [number, number][] = [];
+  for (let i = 0; i < W * H; i += 2) codes.push([4, 3], [i % W < 8 ? 0 : 1, 3], [(i + 1) % W < 8 ? 0 : 1, 3]);
+  codes.push([5, 3]);
+  const lzw = pack(codes, true);
+  const gif = [...Buffer.from("GIF89a"), ...le(W, 2), ...le(H, 2), 0x80, 0, 0, 60, 60, 60, 200, 200, 200, 0x2c, ...le(0, 4), ...le(W, 2), ...le(H, 2), 0, 2, lzw.length, ...lzw, 0, 0x3b];
+  // JPEG: baseline, one component; every block is its average alone (tables of this file's own: twelve sizes of
+  // four bits each for that, one bit for "nothing more in this block").
+  const seg = (marker: number, body: number[]) => [0xff, marker, ...be(body.length + 2, 2), ...body];
+  const scan: [number, number][] = [];
+  let last = 0;
+  for (let b = 0; b < 4; b++) {
+    const dc = grey((b % 2) * 8) - 128, diff = dc - last, size = diff === 0 ? 0 : 32 - Math.clz32(Math.abs(diff));
+    last = dc;
+    scan.push([size, 4], [diff < 0 ? diff - 1 + (1 << size) : diff, size], [0, 1]);
+  }
+  const jpeg = [0xff, 0xd8, ...seg(0xdb, [0, ...Array<number>(64).fill(8)]), ...seg(0xc0, [8, ...be(H, 2), ...be(W, 2), 1, 1, 0x11, 0]),
+    ...seg(0xc4, [0x00, 0, 0, 0, 12, ...Array<number>(12).fill(0), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), ...seg(0xc4, [0x10, 1, ...Array<number>(15).fill(0), 0]),
+    ...seg(0xda, [1, 1, 0x00, 0, 63, 0]), ...pack(scan, false).flatMap((v) => (v === 0xff ? [0xff, 0] : [v])), 0xff, 0xd9];
+  return Object.fromEntries(Object.entries({ "t.bmp": bmp, "t.tif": tiff, "t.psd": psd, "t.gif": gif, "t.jpg": jpeg }).map(([k, v]) => [k, Uint8Array.from(v)]));
+}
+
 const near = (got: number[], want: number[], by = 25) => got.every((v, i) => Math.abs(v - want[i]!) <= by);
 
 describe.skipIf(!ready)("GEGL and GIMP, without a display", () => {
@@ -120,5 +169,18 @@ describe.skipIf(!ready)("GEGL and GIMP, without a display", () => {
     expect(said).not.toMatch(/Querying plug-in/);
     // (The PNG plug-in says, as every plug-in does when it is run, that it has no translations.)
     expect(said).toMatch(/^\[file-png-load\] /m);
+  }, 700_000);
+
+  it("GIMP loads a JPEG, a TIFF, a GIF, a BMP and a PSD file, each through its plug-in", async () => {
+    for (const [name, data] of Object.entries(pictures())) {
+      const f = await s.root.openAtAsync(`tmp/${name}`, FsOpenFlags.write | FsOpenFlags.create | FsOpenFlags.truncate, 0o644);
+      if (!f.ok) throw new Error(f.error);
+      await f.value.writeAsync(data);
+      await f.value.dropAsync();
+    }
+    const said = await bash("'/apps/Graphics/!GIMP/bin/gimp-3.2' --verbose --console-messages --no-interface --no-data --no-fonts --no-splash --quit t.jpg t.tif t.gif t.bmp t.psd 2>&1; echo gimp=$?", 600_000);
+    expect(said).toContain("gimp=0\n");
+    for (const loader of ["jpeg", "tiff", "gif", "bmp", "psd"]) expect(said).toMatch(new RegExp(`^\\[file-${loader}-load\\] `, "m"));
+    expect(said).not.toMatch(/failed|GIMP-Error|GIMP-Warning|GIMP-Critical/);
   }, 700_000);
 });

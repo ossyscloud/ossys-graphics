@@ -106,6 +106,11 @@ into their libraries.
   1 GiB and its swap file is in `/tmp`; the Welcome window is shown at the
   first start, not at every one; and it uses four threads, not one for every
   processor (a thread is a worker of the browser holding the whole program).
+- babl makes no tables for conversions from 8-bit pixels (`BABL_LUT=0` in
+  `!Run`). Each is 64 MiB or more, every thread that finds none makes one at
+  once, and babl does not check what `malloc` answers: with a thread for each
+  of 24 processors they passed the 4 GiB a program has here, and babl wrote
+  its table from address 0, over the program.
 - A picture opened from the Filer while GIMP runs is a second GIMP: there is
   no D-Bus by which the first could be handed it.
 - A tablet's pressure does not reach X programs on OSSys, so the brush

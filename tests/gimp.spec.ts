@@ -3,6 +3,8 @@
 // PNG plug-in, a second program; the picture is seen; a stroke of the paintbrush, drawn with the pointer, is seen in
 // black on it; Export (Shift+Ctrl+E), a name and two Returns write a PNG through the plug-in again, and the file
 // read back (fixtures/pngread.py) is a PNG of the picture's size with the stroke, the field and the square.
+// A second start: two filters that are plug-ins (Jigsaw and Blinds, found by GIMP's search of its commands) change
+// the picture, and it is exported as JPEG, TIFF, BMP, GIF and PDF, each file beginning as its format does.
 // Skipped when GIMP is not built (OSSYS_GIMP=1 pnpm ports gimp).
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -87,4 +89,72 @@ test("a picture opened from the Filer in GIMP, painted on, and exported as a PNG
   expect(black).toBeGreaterThan(2000);
   expect(blue).toBeGreaterThan(200_000);
   expect(redCount).toBe(14_400);
+});
+
+test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, TIFF, BMP, GIF and PDF", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await boot(page);
+  let term = await openTerminal(page);
+  test.skip(!(await sh(page, term, `test -x '${PROGRAM}' && echo yes || echo no`)).includes("yes"), "no GIMP in the image");
+  await sh(page, term, `echo ${PICTURE} | base64 -d > /home/picture.png`);
+  await page.keyboard.type("APP='/apps/Graphics/!GIMP' sh '/apps/Graphics/!GIMP/!Run' /home/picture.png &\n");
+  // (Its title names the file last exported.)
+  const win = titled(page, /^\*?\[(picture|made)\] .* GIMP$/);
+  await expect(win).toBeVisible({ timeout: 300_000 });
+  const canvas = win.locator("canvas");
+  await expect.poll(async () => (await coloured(canvas, RED)).n, { timeout: 120_000 }).toBeGreaterThan(5000);
+  const welcome = titled(page, /^Welcome to GIMP/);
+  await expect(welcome).toBeVisible({ timeout: 60_000 });
+  await welcome.locator(".close").click();
+  await expect(welcome).toBeHidden();
+  await page.waitForTimeout(1000);
+  /** A window of GIMP's, once it has the keyboard, is answered with Return. */
+  const answer = async (title: RegExp) => {
+    const w = titled(page, title);
+    await expect(w).toBeVisible({ timeout: 120_000 });
+    await page.waitForTimeout(2000);
+    await w.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true });
+    await page.keyboard.press("Enter");
+    await expect(w).toBeHidden({ timeout: 120_000 });
+  };
+  // Each filter: "/" searches GIMP's commands, Return takes the first found, and the plug-in's own window is answered.
+  let seen = (await coloured(canvas, RED)).n;
+  for (const filter of ["Jigsaw", "Blinds"]) {
+    await canvas.click({ position: { x: 700, y: 500 } });
+    await page.keyboard.press("/");
+    await page.waitForTimeout(3000);
+    await page.keyboard.type(filter);
+    await page.waitForTimeout(3000);
+    await page.keyboard.press("Enter");
+    await answer(new RegExp(`^${filter}$`));
+    await expect.poll(async () => (await coloured(canvas, RED)).n, { timeout: 120_000 }).not.toBe(seen);
+    seen = (await coloured(canvas, RED)).n;
+  }
+  // Each export: the name with its ending, GIMP's question where the format cannot hold the picture as it is, the plug-in's window.
+  for (const [ending, format] of [["jpg", "JPEG"], ["tif", "TIFF"], ["bmp", "BMP"], ["gif", "GIF"], ["pdf", "PDF"]]) {
+    await canvas.click({ position: { x: 700, y: 500 } });
+    await page.keyboard.press("Control+Shift+e");
+    const chooser = titled(page, /^Export Image$/);
+    await expect(chooser).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(2000);
+    await chooser.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true });
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(`made.${ending}`);
+    await page.keyboard.press("Enter");
+    const options = titled(page, new RegExp(`^Export Image as ${format}`)), question = titled(page, /^Export File$/);
+    await expect(options.or(question).first()).toBeVisible({ timeout: 120_000 });
+    if (await question.isVisible()) await answer(/^Export File$/);
+    await answer(new RegExp(`^Export Image as ${format}`));
+    // (The file dialog stays until the file is written.)
+    await expect(chooser).toBeHidden({ timeout: 120_000 });
+    await page.waitForTimeout(1000);
+  }
+  term = await openTerminal(page);
+  const said = await sh(page, term, "cd /home; for f in made.jpg made.tif made.bmp made.gif made.pdf; do until [ -s $f ]; do sleep 1; done; sleep 2; echo $f $(head -c 4 $f | od -An -tx1); done", 300_000);
+  expect(said).toMatch(/made\.jpg ff d8 ff /);
+  expect(said).toMatch(/made\.tif (49 49 2a 00|4d 4d 00 2a)/);
+  expect(said).toMatch(/made\.bmp 42 4d /);
+  expect(said).toMatch(/made\.gif 47 49 46 38/);
+  expect(said).toMatch(/made\.pdf 25 50 44 46/);
 });
