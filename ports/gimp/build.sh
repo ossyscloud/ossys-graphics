@@ -154,8 +154,19 @@ module_objects="$(find "$work/apart" -name '*.o' | sort | tr '\n' ' ')"
 # (Of the build's files to stage, those ninja makes: the others were written when the build was configured.)
 mapfile -t data_targets < <(python3 "$here/stage.py" targets "$work/installed.json" "$build" | sort | comm -12 - <(ninja -C "$build" -t targets all | grep -v '^ninja:' | sed 's/: .*//' | sort))
 rm -f "$build/app/gimp-3.2"
+# (The pictures GIMP compiles into itself as resources, the tools' pointers and its own icons among them, are objects
+# that register themselves from a constructor and that nothing names: out of an archive the linker takes none of
+# them, and GIMP then has no pointer for any tool ("Failed to create cursor image ... The resource ... does not
+# exist"). They are given to the link as objects (libgimpwidgets holds the cursors a second time: not those), and
+# the plug-ins' program is given libgimpwidgets's own, its icons and the colour picker's pointer.)
+data="meson-generated_.._.._.._gimp-data" widgets="$build/libgimpwidgets/libgimpwidgets-3.0.a.p/meson-generated_.._.._gimp-data"
+resources="$build/app/core/libappcore.a.p/${data}_cursors_gimp-tool-cursors.c.o $build/app/core/libappcore.a.p/${data}_cursors_gimp-color-picker-cursors.c.o
+  $build/app/core/libappcore.a.p/${data}_icons_Default_gimp-core-pixbufs.c.o ${widgets}_icons_Default_gimp-icon-pixbufs.c.o"
+# (libappcore's objects are made by the link's own ninja run: its library first, so that they are there to name.)
+quietly "$work/build-core.log" nice ninja -C "$build" -j "$jobs" app/core/libappcore.a
 link_first="$first $work/link/staticdl.o $work/link/plugin-table.o $module_objects $dev/lib/librsvg-2.a"
-GIMP_LINK_FIRST="$link_first" \
+# shellcheck disable=SC2086
+GIMP_LINK_FIRST="$link_first $(echo $resources)" \
   quietly "$work/build.log" nice ninja -C "$build" -j "$jobs" app/gimp-3.2 "${data_targets[@]}"
 
 # ---- The plug-ins, as one program (plugins.py says why and which): what their sources need generated, each
@@ -175,7 +186,7 @@ libgimps=()
 for l in libgimp/libgimpui libgimp/libgimp libgimpwidgets/libgimpwidgets libgimpconfig/libgimpconfig libgimpcolor/libgimpcolor libgimpmath/libgimpmath \
   libgimpbase/libgimpbase libgimpmodule/libgimpmodule libgimpthumb/libgimpthumb; do libgimps+=("$build/$l-3.0.a"); done
 # shellcheck disable=SC2046
-GIMP_LINK_FIRST="$link_first" quietly "$work/link-plug-ins.log" "$here/gimp-c++" -O2 -o "$work/plug/gimp-plug-ins" "$work/plug/main.o" "${plugin_objects[@]}" "${libgimps[@]}" \
+GIMP_LINK_FIRST="$link_first ${widgets}_icons_Default_gimp-icon-pixbufs.c.o ${widgets}_cursors_gimp-color-picker-cursors.c.o" quietly "$work/link-plug-ins.log" "$here/gimp-c++" -O2 -o "$work/plug/gimp-plug-ins" "$work/plug/main.o" "${plugin_objects[@]}" "${libgimps[@]}" \
   $("$work/pkg-config" --libs gtk+-3.0 gegl-0.4 gexiv2 libtiff-4 libjpeg libpng16 lcms2 librsvg-2.0 xcursor gio-unix-2.0 gmodule-2.0)
 if grep -q 'function signature mismatch' "$work/link-plug-ins.log"; then
   grep -A2 'function signature mismatch' "$work/link-plug-ins.log" >&2

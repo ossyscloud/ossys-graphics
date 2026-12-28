@@ -72,13 +72,13 @@ test("a picture opened from the Filer in GIMP, painted on, and exported as a PNG
   await expect(chooser).toBeVisible({ timeout: 60_000 });
   // (A window that has just opened takes the keyboard a moment later: a click on its title bar makes sure of it.)
   await page.waitForTimeout(2000);
-  await chooser.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true });
+  await chooser.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true, timeout: 30_000 });
   await page.keyboard.type("out");
   await page.keyboard.press("Enter");
   const options = titled(page, /^Export Image as PNG$/);
   await expect(options).toBeVisible({ timeout: 120_000 });
   await page.waitForTimeout(2000);
-  await options.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true });
+  await options.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true, timeout: 30_000 });
   await page.keyboard.press("Enter");
   await expect(titled(page, /^\*?\[out\] \(exported\).* GIMP$/)).toBeVisible({ timeout: 120_000 });
   // What was written: a PNG of the picture's size, with the stroke, most of the field and all of the square.
@@ -99,8 +99,9 @@ test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, 
   test.skip(!(await sh(page, term, `test -x '${PROGRAM}' && echo yes || echo no`)).includes("yes"), "no GIMP in the image");
   await sh(page, term, `echo ${PICTURE} | base64 -d > /home/picture.png`);
   await page.keyboard.type("APP='/apps/Graphics/!GIMP' sh '/apps/Graphics/!GIMP/!Run' /home/picture.png &\n");
-  // (Its title names the file last exported.)
-  const win = titled(page, /^\*?\[(picture|made)\] .* GIMP$/);
+  // (Its title names the file last exported, without its ending: each export has a name of its own, made-jpg.jpg and
+  // so on, so that the title says when it is done.)
+  const win = titled(page, /^\*?\[(picture|made-\w+)\] .* GIMP$/);
   await expect(win).toBeVisible({ timeout: 300_000 });
   const canvas = win.locator("canvas");
   await expect.poll(async () => (await coloured(canvas, RED)).n, { timeout: 120_000 }).toBeGreaterThan(5000);
@@ -114,7 +115,7 @@ test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, 
     const w = titled(page, title);
     await expect(w).toBeVisible({ timeout: 120_000 });
     await page.waitForTimeout(2000);
-    await w.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true });
+    await w.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true, timeout: 30_000 });
     await page.keyboard.press("Enter");
     await expect(w).toBeHidden({ timeout: 120_000 });
   };
@@ -138,23 +139,27 @@ test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, 
     const chooser = titled(page, /^Export Image$/);
     await expect(chooser).toBeVisible({ timeout: 60_000 });
     await page.waitForTimeout(2000);
-    await chooser.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true });
+    await chooser.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true, timeout: 30_000 });
     await page.keyboard.press("Control+a");
-    await page.keyboard.type(`made.${ending}`);
+    await page.keyboard.type(`made-${ending}.${ending}`);
     await page.keyboard.press("Enter");
     const options = titled(page, new RegExp(`^Export Image as ${format}`)), question = titled(page, /^Export File$/);
     await expect(options.or(question).first()).toBeVisible({ timeout: 120_000 });
     if (await question.isVisible()) await answer(/^Export File$/);
     await answer(new RegExp(`^Export Image as ${format}`));
-    // (The file dialog stays until the file is written.)
+    // The export is over when the title names its file. Not before: GIMP keeps one export window for a picture, hides
+    // it while the plug-in's is up and destroys it when the export returns, so Export asked for before that only shows
+    // the old one again, which is then gone (once this waited a second instead, and under load that was too short).
+    await expect(titled(page, new RegExp(`^\\*?\\[made-${ending}\\] .* GIMP$`))).toBeVisible({ timeout: 120_000 });
     await expect(chooser).toBeHidden({ timeout: 120_000 });
-    await page.waitForTimeout(1000);
   }
   term = await openTerminal(page);
-  const said = await sh(page, term, "cd /home; for f in made.jpg made.tif made.bmp made.gif made.pdf; do until [ -s $f ]; do sleep 1; done; sleep 2; echo $f $(head -c 4 $f | od -An -tx1); done", 300_000);
-  expect(said).toMatch(/made\.jpg ff d8 ff /);
-  expect(said).toMatch(/made\.tif (49 49 2a 00|4d 4d 00 2a)/);
-  expect(said).toMatch(/made\.bmp 42 4d /);
-  expect(said).toMatch(/made\.gif 47 49 46 38/);
-  expect(said).toMatch(/made\.pdf 25 50 44 46/);
+  const said = await sh(page, term, "cd /home; for f in made-jpg.jpg made-tif.tif made-bmp.bmp made-gif.gif made-pdf.pdf; do until [ -s $f ]; do sleep 1; done; sleep 2; echo $f $(head -c 4 $f | od -An -tx1); done; echo pointers missing $(logread | grep -c 'Failed to create cursor')", 300_000);
+  expect(said).toMatch(/made-jpg\.jpg ff d8 ff /);
+  expect(said).toMatch(/made-tif\.tif (49 49 2a 00|4d 4d 00 2a)/);
+  expect(said).toMatch(/made-bmp\.bmp 42 4d /);
+  expect(said).toMatch(/made-gif\.gif 47 49 46 38/);
+  expect(said).toMatch(/made-pdf\.pdf 25 50 44 46/);
+  // (The tools' pointers are resources compiled into the program, which a link from static libraries once left out.)
+  expect(said).toMatch(/pointers missing 0\b/);
 });
