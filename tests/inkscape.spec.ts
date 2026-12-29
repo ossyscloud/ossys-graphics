@@ -51,8 +51,15 @@ test("a drawing opened from the Filer in Inkscape, an object deleted, the drawin
   // The drawing is on the canvas: the triangle's green.
   const green: [number, number, number] = [0, 160, 0];
   await expect.poll(async () => (await coloured(canvas, green)).n, { timeout: 120_000 }).toBeGreaterThan(2000);
-  await page.waitForTimeout(1000);
-  const tri = await coloured(canvas, green);
+  // (Measured once it has stood still for three seconds: Inkscape lays its panels out after it first draws, which moves the
+  // drawing, and on a busy machine that comes late.)
+  let tri = await coloured(canvas, green);
+  for (let still = 0; still < 6; ) {
+    await page.waitForTimeout(500);
+    const now = await coloured(canvas, green);
+    still = now.n > 2000 && Math.abs(now.x - tri.x) < 1 && Math.abs(now.y - tri.y) < 1 ? still + 1 : 0;
+    tri = now;
+  }
   // A click selects the triangle, Delete removes it, and the title says the drawing has changed.
   await canvas.click({ position: { x: Math.round(tri.x), y: Math.round(tri.y) } });
   await page.keyboard.press("Delete");

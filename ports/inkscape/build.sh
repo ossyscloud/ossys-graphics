@@ -58,7 +58,7 @@ nogc="$ports/nogc"
 # (pixman's threaded flavour among them, though cairo's recipe brought it in: Inkscape draws from a thread for each
 # processor, and is linked again when pixman's per-thread caches change, as on 28 Dec 2026.)
 m_up_to_date inkscape gtk3 glib librsvg gtkmm gspell gtksourceview cairo-sjlj gdk-pixbuf-sjlj sjlj-libs libxslt boost double-conversion lcms2 gsl potrace nogc pixman-threads \
-  "${inputs[@]}" "$gtk3/link.sh" && [ -x "$stage/bin/inkscape" ] && [ -x "$out/usr/bin/inkscape" ] && exit 0
+  "${inputs[@]}" "$gtk3/link.sh" && same_linked inkscape && [ -x "$stage/bin/inkscape" ] && [ -x "$out/usr/bin/inkscape" ] && exit 0
 command -v cmake >/dev/null && command -v ninja >/dev/null || { echo "port: inkscape: needs cmake and ninja (scripts/setup-dev.sh installs them)" >&2; exit 1; }
 
 work="$ports/inkscape-build"
@@ -142,6 +142,8 @@ fi
 t0=$(date +%s)
 # (The program alone: not Inkview. It is always linked again: the objects ink-cc adds were made again above.)
 rm -f "$build/bin/inkscape"
+mkdir -p "$work/linked"
+export OSSYS_CC_LINKED="$work/linked"
 quietly "$work/build.log" nice ninja -C "$build" -j "${INK_JOBS:-8}" inkscape
 echo "port: inkscape built in $(( $(date +%s) - t0 )) s"
 
@@ -261,5 +263,8 @@ $linked  Boost 1.92.0, headers only (BSL-1.0);
   musl $musl, the C library, with OSSys's port to wasm32, threaded (MIT: libraries/musl.COPYRIGHT);
   compiler-rt's builtins, from LLVM (Apache-2.0 WITH LLVM-exception).
 EOT
+# (librsvg is linked from a copy in the build tree: the library it is a copy of is noted too.)
+note_linked inkscape "$work" "$work/linked/inkscape.extracted"
+sha256sum "$dev/lib/librsvg-2.a" >> "$ports/.inkscape.linked"
 mark_built inkscape
 echo "port: inkscape $version -> $stage: program $(( $(stat -c %s "$stage/bin/inkscape") / 1024 )) KiB, share $(du -sk "$stage/share" | cut -f1) KiB in $(find "$stage/share" -type f | wc -l) files"
