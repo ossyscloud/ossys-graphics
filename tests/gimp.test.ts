@@ -96,6 +96,14 @@ async function read(path: string): Promise<Uint8Array> {
   return Buffer.concat(parts);
 }
 
+/** WebP pictures of 48 by 32 in three bands of colour, written once with OSSys's own port of libwebp: lossy; lossless, its third band
+    half clear above and clear below; and an animation of three frames. */
+const WEBP: Record<string, string> = {
+  "lossy.webp": "UklGRmwAAABXRUJQVlA4IGAAAACQBACdASowACAAPmEmj0WkIiGdXMwAQAYEswA8vfgH4zfiryAR36CJUehRcAAA/u+9V//6X3f2+//+7Z6RS3pG+9+v6vVk3Vk31ZN9Se/EIqkiPDN3LjZrfZo690lAAAA=",
+  "lossless.webp": "UklGRkYAAABXRUJQVlA4TDoAAAAvL8AHEB8gECCUiJWlVEhAyGb5P8EYgUAyScRDCwiKrlsuIO5iD4TZRpOc5CTP4N4R/Q/Vqm37DvAZ",
+  "anim.webp": "UklGRhQBAABXRUJQVlA4WAoAAAACAAAALwAAHwAAQU5JTQYAAAD/////AABBTk1GSAAAAAAAAAAAAC8AAB8AAMgAAAJWUDhMMAAAAC8vwAcAFyAWTEMmI+lOSJAc5H9yh1kgkJhEOdWU8x8y+0BIQDjppLViRP8DoEr1OUFOTUZIAAAAAAAAAAAALwAAHwAAyAAAAFZQOEwwAAAALy/ABwAXIBZMQyYj6U5IkBzkf3KHWSCQmEQ51ZTzHzL7QEhAOOmktWJE/6NKFeA5QU5NRkgAAAAAAAAAAAAvAAAfAADIAAAAVlA4TDAAAAAvL8AHABcgFkxDJiPpTkiQHOR/codZIJCYRDnVlPMfMvtASEA46aS1YkT/QxWg6jk=",
+};
+
 /** A picture of 16 by 16, its left half one grey and its right half another, in five formats, written by this file alone. */
 function pictures(): Record<string, Uint8Array> {
   const W = 16, H = 16, grey = (x: number) => (x < 8 ? 60 : 200);
@@ -171,16 +179,19 @@ describe.skipIf(!ready)("GEGL and GIMP, without a display", () => {
     expect(said).toMatch(/^\[file-png-load\] /m);
   }, 700_000);
 
-  it("GIMP loads a JPEG, a TIFF, a GIF, a BMP and a PSD file, each through its plug-in", async () => {
-    for (const [name, data] of Object.entries(pictures())) {
+  it("GIMP loads a JPEG, a TIFF, a GIF, a BMP, a PSD and three WebP files, each through its plug-in", async () => {
+    for (const [name, data] of Object.entries({ ...pictures(), ...Object.fromEntries(Object.entries(WEBP).map(([k, v]) => [k, Buffer.from(v, "base64")])) })) {
       const f = await s.root.openAtAsync(`tmp/${name}`, FsOpenFlags.write | FsOpenFlags.create | FsOpenFlags.truncate, 0o644);
       if (!f.ok) throw new Error(f.error);
       await f.value.writeAsync(data);
       await f.value.dropAsync();
     }
-    const said = await bash("'/apps/Graphics/!GIMP/bin/gimp-3.2' --verbose --console-messages --no-interface --no-data --no-fonts --no-splash --quit t.jpg t.tif t.gif t.bmp t.psd 2>&1; echo gimp=$?", 600_000);
+    const said = await bash("'/apps/Graphics/!GIMP/bin/gimp-3.2' --verbose --console-messages --no-interface --no-data --no-fonts --no-splash --quit t.jpg t.tif t.gif t.bmp t.psd lossy.webp lossless.webp anim.webp 2>&1; echo gimp=$?", 600_000);
     expect(said).toContain("gimp=0\n");
     for (const loader of ["jpeg", "tiff", "gif", "bmp", "psd"]) expect(said).toMatch(new RegExp(`^\\[file-${loader}-load\\] `, "m"));
+    // (Each run of a plug-in says the same lines: three WebP files, three times those of the one PSD.)
+    const lines = (loader: string) => said.match(new RegExp(`^\\[file-${loader}-load\\] `, "gm"))?.length ?? 0;
+    expect(lines("webp")).toBe(3 * lines("psd"));
     expect(said).not.toMatch(/failed|GIMP-Error|GIMP-Warning|GIMP-Critical/);
   }, 700_000);
 });

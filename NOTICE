@@ -67,7 +67,7 @@ it stops that recipe.
     exiv2             GPL-2.0-or-later
     gegl              LGPL-3.0-or-later (modified); its operations of common-gpl3+ GPL-3.0-or-later; libnsgif MIT; poly2tri-c BSD-3-Clause
     gexiv2            GPL-2.0-or-later
-    gimp              GPL-3.0-or-later (modified; libgimp and its other libraries LGPL-3.0-or-later; its data as gimp-data's LICENSE has it); GEGL, babl LGPL-3.0-or-later; Exiv2, gexiv2 GPL-2.0-or-later; librsvg LGPL-2.0-or-later; libcroco LGPL-2.1-only; GTK, GLib, Pango, ATK, JSON-GLib LGPL; lcms2, json-c, Expat, libxml2 MIT; libmypaint ISC; mypaint-brushes CC0-1.0; LibTIFF libtiff; libjpeg IJG; libarchive BSD-2-Clause; XZ Utils' liblzma 0BSD; cairo LGPL-2.1 or MPL-1.1
+    gimp              GPL-3.0-or-later (modified; libgimp and its other libraries LGPL-3.0-or-later; its data as gimp-data's LICENSE has it); GEGL, babl LGPL-3.0-or-later; Exiv2, gexiv2 GPL-2.0-or-later; librsvg LGPL-2.0-or-later; libcroco LGPL-2.1-only; GTK, GLib, Pango, ATK, JSON-GLib LGPL; lcms2, json-c, Expat, libxml2 MIT; libmypaint ISC; mypaint-brushes CC0-1.0; LibTIFF libtiff; libwebp BSD-3-Clause; libjpeg IJG; libarchive BSD-2-Clause; XZ Utils' liblzma 0BSD; cairo LGPL-2.1 or MPL-1.1
     gsl               GPL-3.0-or-later
     inkscape          GPL-3.0-or-later (modified; its parts GPL-2.0-or-later, LGPL-2.1-or-later, MPL-1.1 and others, as its LICENSES/ has them); librsvg LGPL-2.0-or-later (modified); GSL GPL-3.0-or-later; potrace GPL-2.0-or-later; gtkmm, glibmm, pangomm, atkmm, cairomm, libsigc++, GTK, GLib, Pango, ATK, gspell, GtkSourceView, Enchant LGPL; Boost BSL-1.0; lcms2, libxml2, libxslt MIT; double-conversion BSD-3-Clause; cairo LGPL-2.1 or MPL-1.1
     nogc              GPL-3.0-or-later (OSSys's own)

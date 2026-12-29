@@ -4,7 +4,8 @@
 // black on it; Export (Shift+Ctrl+E), a name and two Returns write a PNG through the plug-in again, and the file
 // read back (fixtures/pngread.py) is a PNG of the picture's size with the stroke, the field and the square.
 // A second start: two filters that are plug-ins (Jigsaw and Blinds, found by GIMP's search of its commands) change
-// the picture, and it is exported as JPEG, TIFF, BMP, GIF and PDF, each file beginning as its format does.
+// the picture, and it is exported as JPEG, TIFF, BMP, GIF, PDF and WebP, each file beginning as its format does; and the
+// WebP file, opened in a second GIMP, shows the picture.
 // Skipped when GIMP is not built (OSSYS_GIMP=1 pnpm ports gimp).
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -91,7 +92,7 @@ test("a picture opened from the Filer in GIMP, painted on, and exported as a PNG
   expect(redCount).toBe(14_400);
 });
 
-test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, TIFF, BMP, GIF and PDF", async ({ page }) => {
+test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, TIFF, BMP, GIF, PDF and WebP", async ({ page }) => {
   test.setTimeout(600_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await boot(page);
@@ -133,7 +134,7 @@ test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, 
     seen = (await coloured(canvas, RED)).n;
   }
   // Each export: the name with its ending, GIMP's question where the format cannot hold the picture as it is, the plug-in's window.
-  for (const [ending, format] of [["jpg", "JPEG"], ["tif", "TIFF"], ["bmp", "BMP"], ["gif", "GIF"], ["pdf", "PDF"]]) {
+  for (const [ending, format] of [["jpg", "JPEG"], ["tif", "TIFF"], ["bmp", "BMP"], ["gif", "GIF"], ["pdf", "PDF"], ["webp", "WebP"]]) {
     await canvas.click({ position: { x: 700, y: 500 } });
     await page.keyboard.press("Control+Shift+e");
     const chooser = titled(page, /^Export Image$/);
@@ -154,12 +155,18 @@ test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, 
     await expect(chooser).toBeHidden({ timeout: 120_000 });
   }
   term = await openTerminal(page);
-  const said = await sh(page, term, "cd /home; for f in made-jpg.jpg made-tif.tif made-bmp.bmp made-gif.gif made-pdf.pdf; do until [ -s $f ]; do sleep 1; done; sleep 2; echo $f $(head -c 4 $f | od -An -tx1); done; echo pointers missing $(logread | grep -c 'Failed to create cursor')", 300_000);
+  const said = await sh(page, term, "cd /home; for f in made-jpg.jpg made-tif.tif made-bmp.bmp made-gif.gif made-pdf.pdf made-webp.webp; do until [ -s $f ]; do sleep 1; done; sleep 2; echo $f $(head -c 4 $f | od -An -tx1); done; tail -c +9 made-webp.webp | head -c 4; echo; echo pointers missing $(logread | grep -c 'Failed to create cursor')", 300_000);
   expect(said).toMatch(/made-jpg\.jpg ff d8 ff /);
   expect(said).toMatch(/made-tif\.tif (49 49 2a 00|4d 4d 00 2a)/);
   expect(said).toMatch(/made-bmp\.bmp 42 4d /);
   expect(said).toMatch(/made-gif\.gif 47 49 46 38/);
   expect(said).toMatch(/made-pdf\.pdf 25 50 44 46/);
+  expect(said).toMatch(/made-webp\.webp 52 49 46 46\s+WEBP/);
   // (The tools' pointers are resources compiled into the program, which a link from static libraries once left out.)
   expect(said).toMatch(/pointers missing 0\b/);
+  // The WebP file read again, by a GIMP of its own: what the filters left of the square's red is there (some 9,000 pixels).
+  await page.keyboard.type("APP='/apps/Graphics/!GIMP' sh '/apps/Graphics/!GIMP/!Run' /home/made-webp.webp &\n");
+  const again = titled(page, /^\[made-webp\] \(imported\).* GIMP$/);
+  await expect(again).toBeVisible({ timeout: 300_000 });
+  await expect.poll(async () => (await coloured(again.locator("canvas"), RED)).n, { timeout: 120_000 }).toBeGreaterThan(5000);
 });

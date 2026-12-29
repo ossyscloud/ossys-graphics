@@ -11,8 +11,8 @@
 #     which say what they do): threads, setjmp and C++ exceptions as WebAssembly's exceptions, no Asyncify,
 #     --fpcast-emu at the link with 25 parameters (GIMP has functions of 25);
 #   - one static program, bin/gimp-3.2, on components/ossys-lgpl's GTK 3 stack, with babl, JSON-GLib and librsvg
-#     (that component's), GEGL, Exiv2 and gexiv2 (this one's), and Little CMS, libmypaint, json-c, LibTIFF, libjpeg,
-#     libarchive and Expat (the base's), each by its own recipe;
+#     (that component's), GEGL, Exiv2 and gexiv2 (this one's), and Little CMS, libmypaint, json-c, LibTIFF, libwebp,
+#     libjpeg, libarchive and Expat (the base's), each by its own recipe;
 #   - edit.py (beside this file) changes GIMP's build files and a few lines of its sources, each change checked
 #     and explained there: no introspection (so no Script-Fu, Python or other scripted plug-ins: they are bindings
 #     made from introspection data, which a cross build cannot make), no translations (the build machine has no
@@ -48,16 +48,16 @@ if [ "${OSSYS_GIMP:-}" != 1 ] && [ ! -f "$ports/.gimp.built" ]; then
   exit 0
 fi
 
-needs="gegl gexiv2 librsvg libtiff libmypaint mypaint-brushes libarchive-threads cairo-sjlj gdk-pixbuf-sjlj"
+needs="gegl gexiv2 librsvg libtiff libwebp libmypaint mypaint-brushes libarchive-threads cairo-sjlj gdk-pixbuf-sjlj"
 for r in $needs; do "$(port "$r")/build.sh"; done
 # shellcheck disable=SC2086
-m_up_to_date gimp gtk3 glib babl json-glib exiv2 lcms2 json-c libjpeg-threads sjlj-libs $needs "${inputs[@]}" && [ -x "$stage/bin/gimp-3.2" ] && exit 0
+m_up_to_date gimp gtk3 glib babl json-glib exiv2 lcms2 json-c libjpeg-threads sjlj-libs $needs "${inputs[@]}" && same_linked gimp && [ -x "$stage/bin/gimp-3.2" ] && exit 0
 command -v ninja >/dev/null || { echo "port: gimp: needs ninja (scripts/setup-dev.sh installs it)" >&2; exit 1; }
 
 work="$ports/gimp-build"
 src="$work/gimp-$version"
 build="$src/_ossys"
-mkdir -p "$work/link" "$work/pc" "$work/appstream"
+mkdir -p "$work/link" "$work/linked" "$work/pc" "$work/appstream"
 tarball="$(fetch_file "$url" "$sha")" || exit 1
 # A fresh tree when the release or the changes to it have changed; otherwise the one kept, so ninja rebuilds only
 # what changed.
@@ -116,7 +116,7 @@ options=(
   --cross-file "$work/cross.ini" --prefix="$app" --libdir=lib --buildtype=release -Doptimization=2 -Ddefault_library=static -Dwrap_mode=nofallback
   -Dshmem-type=none -Dcheck-update=no -Denable-console-bin=false -Dheadless-tests=disabled -Dgi-docgen=disabled -Dlibunwind=false
   -Dlibbacktrace=false -Dvala=disabled -Djavascript=disabled -Dopenmp=disabled -Dalsa=disabled -Dgudev=disabled -Dlinux-input=disabled
-  -Dprint=false -Dvector-icons=true -Dc_args=-w -Dcpp_args=-w
+  -Dwebp=enabled -Dprint=false -Dvector-icons=true -Dc_args=-w -Dcpp_args=-w
 )
 printf '%s\n' "${options[@]}" > "$work/options.now"
 if ! cmp -s "$work/options.now" "$work/options.configured" || [ ! -f "$build/build.ninja" ]; then
@@ -125,6 +125,8 @@ if ! cmp -s "$work/options.now" "$work/options.configured" || [ ! -f "$build/bui
   mv "$work/options.now" "$work/options.configured"
 fi
 export GIMP_FUNC_PARAMS=25
+# (What each link takes from which library: note_linked, below.)
+export OSSYS_CC_LINKED="$work/linked"
 jobs="${GIMP_JOBS:-8}"
 t0=$(date +%s)
 
@@ -187,7 +189,7 @@ for l in libgimp/libgimpui libgimp/libgimp libgimpwidgets/libgimpwidgets libgimp
   libgimpbase/libgimpbase libgimpmodule/libgimpmodule libgimpthumb/libgimpthumb; do libgimps+=("$build/$l-3.0.a"); done
 # shellcheck disable=SC2046
 GIMP_LINK_FIRST="$link_first ${widgets}_icons_Default_gimp-icon-pixbufs.c.o ${widgets}_cursors_gimp-color-picker-cursors.c.o" quietly "$work/link-plug-ins.log" "$here/gimp-c++" -O2 -o "$work/plug/gimp-plug-ins" "$work/plug/main.o" "${plugin_objects[@]}" "${libgimps[@]}" \
-  $("$work/pkg-config" --libs gtk+-3.0 gegl-0.4 gexiv2 libtiff-4 libjpeg libpng16 lcms2 librsvg-2.0 xcursor gio-unix-2.0 gmodule-2.0)
+  $("$work/pkg-config" --libs gtk+-3.0 gegl-0.4 gexiv2 libtiff-4 libwebp libwebpmux libwebpdemux libjpeg libpng16 lcms2 librsvg-2.0 xcursor gio-unix-2.0 gmodule-2.0)
 if grep -q 'function signature mismatch' "$work/link-plug-ins.log"; then
   grep -A2 'function signature mismatch' "$work/link-plug-ins.log" >&2
   echo "port: gimp: a plug-in calls a function by a type it does not have (the call would stop it): see edit.py" >&2; exit 1
@@ -241,6 +243,7 @@ lib libmypaint-1.6.1 "ISC" COPYING
 lib json-c-0.18 "MIT" COPYING
 lib mypaint-brushes-2.0.2 "CC0 1.0" COPYING
 lib tiff-4.7.1 "the libtiff licence" LICENSE.md
+lib libwebp-1.6.0 "BSD-3-Clause" COPYING PATENTS
 label="libjpeg 10" lib libjpeg-threads "the IJG licence" README
 label="libarchive 3.8.11" lib libarchive-threads "BSD-2-Clause" COPYING
 lib expat-2.7.3 "MIT" COPYING
@@ -272,7 +275,7 @@ install -m 644 -t "$stage/doc/ossys" "$here/build.sh" "$here/edit.py" "$here/sta
 mkdir -p "$stage/doc/ossys/appstream" "$stage/doc/ossys/gegl"
 install -m 644 -t "$stage/doc/ossys/appstream" "$here/appstream/appstream.h" "$here/appstream/appstream.c"
 install -m 644 -t "$stage/doc/ossys/gegl" "$(port gegl)"/{build.sh,ossys-modules.py,gegl-blur.c}
-for r in babl json-glib librsvg exiv2 gexiv2 lcms2 libtiff libjpeg-threads libmypaint json-c mypaint-brushes libarchive-threads expat; do
+for r in babl json-glib librsvg exiv2 gexiv2 lcms2 libtiff libwebp libjpeg-threads libmypaint json-c mypaint-brushes libarchive-threads expat; do
   install -m 644 "$(port "$r")/build.sh" "$stage/doc/ossys/$r.build.sh"
 done
 cat > "$stage/doc/SOURCE" <<EOT
@@ -306,5 +309,6 @@ $linked  libc++ and libc++abi of LLVM $(sed -n 's/^version=//p' "$(port libcxx)/
   musl $musl, the C library, with OSSys's port to wasm32, threaded (MIT: libraries/musl.COPYRIGHT);
   compiler-rt's builtins, from LLVM (Apache-2.0 WITH LLVM-exception).
 EOT
+note_linked gimp "$work" "$work/linked/gimp-3.2.extracted" "$work/linked/gimp-plug-ins.extracted"
 mark_built gimp
 echo "port: gimp $version -> $stage: ${#plugin_names[@]} plug-ins in one program of $(( $(stat -c %s "$stage/bin/gimp-plug-ins") / 1024 )) KiB; program $(( $(stat -c %s "$stage/bin/gimp-3.2") / 1024 )) KiB, data $(du -sk "$stage/share" "$stage/etc" | awk '{ n += $1 } END { print n }') KiB in $(find "$stage/share" "$stage/etc" -type f | wc -l) files"
