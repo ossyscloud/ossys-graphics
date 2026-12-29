@@ -75,7 +75,7 @@ the rest) the command `inkscape` runs it without a display.
 ## What GIMP is here
 
 GIMP 3.2.8 (ADR 0153 in the base's documents): a static program of 26 MiB,
-`bin/gimp-3.2`, a second of 23 MiB that is 92 of its plug-ins, and its data
+`bin/gimp-3.2`, a second of 23 MiB that is 93 of its plug-ins, and its data
 (`share/gimp/3.0`: brushes, patterns, gradients, palettes, icons, menus) and
 configuration (`etc/gimp/3.0`), fetched as the program reads them. An X program
 (GTK 3 under Xossys), in its single-window mode; pictures are edited through
@@ -90,9 +90,9 @@ into their libraries.
 - What the plug-ins offer is recorded when GIMP is built, by running it once
   in OSSys on Node (`ports/gimp/pluginrc.ts`), so a first start starts none of
   them.
-- File formats: XCF (GIMP's own), PNG, JPEG, TIFF, GIF, BMP, PSD (read and
-  written), SVG (read), PDF (written), and the smaller ones GIMP carries (TGA,
-  PCX, PNM, ICO, DDS, SGI, XBM, XWD, FLI, DICOM and others). Not WebP, HEIF,
+- File formats: XCF (GIMP's own), PNG, JPEG, TIFF, GIF, BMP, WebP, PSD (read
+  and written), SVG (read), PDF (written), and the smaller ones GIMP carries (TGA,
+  PCX, PNM, ICO, DDS, SGI, XBM, XWD, FLI, DICOM and others). Not HEIF,
   JPEG 2000, JPEG XL, camera raw files, PostScript or PDF import (no such
   libraries here), nor compressed XCF.
 - No scripts: Script-Fu and the Python plug-ins are bindings made from GObject
