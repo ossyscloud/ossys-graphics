@@ -8,7 +8,7 @@
 // Skipped when GIMP is not built (OSSYS_GIMP=1 pnpm ports gimp).
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { boot, item, openTerminal, sh, viewer } from "@ossys/test-kit/e2e";
+import { boot, chooseFile, item, openTerminal, sh, viewer } from "@ossys/test-kit/e2e";
 
 const PICTURE = readFileSync(new URL("fixtures/picture.png", import.meta.url)).toString("base64");
 const READER = readFileSync(new URL("fixtures/pngread.py", import.meta.url)).toString("base64");
@@ -66,15 +66,9 @@ test("a picture opened from the Filer in GIMP, painted on, and exported as a PNG
   await page.mouse.up();
   await expect.poll(async () => (await coloured(canvas, BLACK)).n - before, { timeout: 60_000 }).toBeGreaterThan(2000);
   await expect(titled(page, /^\*\[picture\] \(imported\)/)).toBeVisible({ timeout: 20_000 });
-  // Export: the file dialog (the name's stem is selected: "out" replaces it), then the PNG plug-in's own dialog.
+  // Export: the system's file chooser in place of GTK's (ADR 0164), then the PNG plug-in's own dialog.
   await page.keyboard.press("Control+Shift+e");
-  const chooser = titled(page, /^Export Image$/);
-  await expect(chooser).toBeVisible({ timeout: 60_000 });
-  // (A window that has just opened takes the keyboard a moment later: a click on its title bar makes sure of it.)
-  await page.waitForTimeout(2000);
-  await chooser.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true, timeout: 30_000 });
-  await page.keyboard.type("out");
-  await page.keyboard.press("Enter");
+  await chooseFile(page, "GIMP", "/home/out.png");
   const options = titled(page, /^Export Image as PNG$/);
   await expect(options).toBeVisible({ timeout: 120_000 });
   await page.waitForTimeout(2000);
@@ -136,13 +130,7 @@ test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, 
   for (const [ending, format] of [["jpg", "JPEG"], ["tif", "TIFF"], ["bmp", "BMP"], ["gif", "GIF"], ["pdf", "PDF"]]) {
     await canvas.click({ position: { x: 700, y: 500 } });
     await page.keyboard.press("Control+Shift+e");
-    const chooser = titled(page, /^Export Image$/);
-    await expect(chooser).toBeVisible({ timeout: 60_000 });
-    await page.waitForTimeout(2000);
-    await chooser.locator(".titlebar .title").click({ position: { x: 5, y: 5 }, force: true, timeout: 30_000 });
-    await page.keyboard.press("Control+a");
-    await page.keyboard.type(`made-${ending}.${ending}`);
-    await page.keyboard.press("Enter");
+    await chooseFile(page, "GIMP", `/home/made-${ending}.${ending}`);
     const options = titled(page, new RegExp(`^Export Image as ${format}`)), question = titled(page, /^Export File$/);
     await expect(options.or(question).first()).toBeVisible({ timeout: 120_000 });
     if (await question.isVisible()) await answer(/^Export File$/);
@@ -151,7 +139,6 @@ test("two plug-in filters change a picture in GIMP, and it is exported as JPEG, 
     // it while the plug-in's is up and destroys it when the export returns, so Export asked for before that only shows
     // the old one again, which is then gone (once this waited a second instead, and under load that was too short).
     await expect(titled(page, new RegExp(`^\\*?\\[made-${ending}\\] .* GIMP$`))).toBeVisible({ timeout: 120_000 });
-    await expect(chooser).toBeHidden({ timeout: 120_000 });
   }
   term = await openTerminal(page);
   const said = await sh(page, term, "cd /home; for f in made-jpg.jpg made-tif.tif made-bmp.bmp made-gif.gif made-pdf.pdf; do until [ -s $f ]; do sleep 1; done; sleep 2; echo $f $(head -c 4 $f | od -An -tx1); done; echo pointers missing $(logread | grep -c 'Failed to create cursor')", 300_000);
