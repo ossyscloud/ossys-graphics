@@ -41,9 +41,13 @@ test("a drawing opened from the Filer in Inkscape, an object deleted, the drawin
   await term.locator(".close").click();
   await page.locator('#iconbar .icon[data-icon-name="Files"]').click();
   // File 'drawing.svg' ▸ Open with Inkscape (!Inkscape's !Boot: a double-click is still another application's).
-  await item(viewer(page, "/home"), "drawing.svg").click({ button: "right" });
-  await page.locator(`.menu > .entry[data-text="File 'drawing.svg'"]`).hover();
-  await page.locator('.menu .entry[data-text="Open with Inkscape"]').click();
+  // (The menu is made as it opens: opened before the Filer has read the applications, it is opened again.)
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await item(viewer(page, "/home"), "drawing.svg").click({ button: "right", timeout: 5000 });
+    await page.locator(`.menu > .entry[data-text="File 'drawing.svg'"]`).hover({ timeout: 5000 });
+    await page.locator('.menu .entry[data-text="Open with Inkscape"]').click({ timeout: 3000 });
+  }).toPass({ timeout: 90_000 });
   // (Its title gains a star while the drawing has changes not saved.)
   const win = titled(page, /^\*?drawing\.svg - Inkscape$/);
   await expect(win).toBeVisible({ timeout: 300_000 });
