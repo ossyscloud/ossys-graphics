@@ -103,7 +103,8 @@ into their libraries.
   stands in for it and reads nothing), printing, the screenshot, mail and help
   plug-ins, the icon theme of GIMP 2.8, two novelty brushes of 9 MiB.
 - Four of GIMP's defaults are changed (`ports/gimp/gimprc`): GEGL's cache is
-  1 GiB and its swap file is in `/tmp`; the Welcome window is shown at the
+  1 GiB and its swap file and temporary files are in
+  `/tmp/.ossys/gimp`; the Welcome window is shown at the
   first start, not at every one; and it uses four threads, not one for every
   processor (a thread is a worker of the browser holding the whole program).
 - babl makes no tables for conversions from 8-bit pixels (`BABL_LUT=0` in

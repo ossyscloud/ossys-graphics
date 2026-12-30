@@ -172,8 +172,9 @@ describe.skipIf(!ready)("GEGL and GIMP, without a display", () => {
   }, 400_000);
 
   it("GIMP starts with no interface, asks none of its plug-ins what they offer, and loads a PNG through one", async () => {
-    const said = await bash("'/apps/Graphics/!GIMP/bin/gimp-3.2' --verbose --console-messages --no-interface --no-data --no-fonts --no-splash --quit picture.png 2>&1; echo gimp=$?", 600_000);
-    expect(said).toContain("gimp=0\n");
+    const said = await bash("'/apps/Graphics/!GIMP/bin/gimp-3.2' --verbose --console-messages --no-interface --no-data --no-fonts --no-splash --quit picture.png 2>&1; echo gimp=$?; shopt -s dotglob nullglob; cd /tmp/.ossys/gimp && echo left: * /tmp/*g[ei][mg][pl]*", 600_000);
+    // (Its swap and temporary files are where confined programs have nothing, ADR 0178, and none is left.)
+    expect(said).toMatch(/gimp=0\nleft:\n$/);
     expect(said).not.toMatch(/Querying plug-in/);
     // (The PNG plug-in says, as every plug-in does when it is run, that it has no translations.)
     expect(said).toMatch(/^\[file-png-load\] /m);

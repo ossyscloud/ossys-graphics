@@ -4,10 +4,11 @@
 
 # A program on OSSys has 4 GiB of memory at most: GEGL keeps up to 1 GiB of tiles, and what is more goes to its
 # swap file, which is in /tmp (the system's memory, outside the program's own), never in the user's home, which
-# may be kept on a network.
+# may be kept on a network. That and the files its plug-ins hand on are in /tmp/.ossys, the part of /tmp that confined
+# programs do not have (OSSys's ADR 0178): their names can be guessed, and they are the user's pictures.
 (tile-cache-size 1g)
-(swap-path "/tmp")
-(temp-path "/tmp")
+(swap-path "/tmp/.ossys/gimp")
+(temp-path "/tmp/.ossys/gimp")
 # No help browser, and no web pages opened for help: there is no manual installed.
 (help-browser web-browser)
 (user-manual-online no)
